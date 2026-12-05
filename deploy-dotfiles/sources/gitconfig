@@ -1,0 +1,7 @@
+[core]
+	editor = nvim
+[pull]
+	rebase = true
+[user]
+	email = khalifenizar+github@gmail.com
+	name = Nizar Khalife
