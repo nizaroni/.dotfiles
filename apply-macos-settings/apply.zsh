@@ -27,6 +27,10 @@ Add more pairs by dropping in another set, e.g.:
 Settings scripts contain only settings commands. Afterwards apply.zsh
 restarts the apps in `restart_apps` below (all via the same killall), then
 re-applies input settings (scroll direction, etc.) without a logout.
+
+Some settings live in TCC-protected domains (com.apple.universalaccess for
+Zoom) that `defaults` can only write when the app running this script has
+Full Disk Access. apply.zsh checks for that before changing anything.
 EOF
 }
 
@@ -134,6 +138,44 @@ if (( dry_run )); then
 	done
 	log "done (dry run)"
 	exit 0
+fi
+
+# Some settings live in TCC-protected domains that `defaults` can only write
+# when the app running this script has Full Disk Access (e.g.
+# com.apple.universalaccess, which holds the Zoom preferences). Check up front,
+# before changing anything, so a denied write cannot abort halfway and leave
+# settings partially applied.
+protected_domains=( com.apple.universalaccess )
+
+needed_protected_domains=()
+for domain in "${protected_domains[@]}"; do
+	for f in "${files[@]}"; do
+		if grep -qF "defaults write $domain" "$f" ||
+			grep -qF "defaults delete $domain" "$f"; then
+			needed_protected_domains+=( "$domain" )
+			break
+		fi
+	done
+done
+
+# `defaults read` works without Full Disk Access, so probe writability with a
+# throwaway key and remove it again.
+denied_domains=()
+for domain in "${needed_protected_domains[@]}"; do
+	probe_key="__apply_zsh_full_disk_access_probe__"
+	if defaults write "$domain" "$probe_key" -bool true >/dev/null 2>&1; then
+		defaults delete "$domain" "$probe_key" >/dev/null 2>&1 || true
+	else
+		denied_domains+=( "$domain" )
+	fi
+done
+
+if (( ${#denied_domains[@]} )); then
+	err "Full Disk Access is required to write: ${denied_domains[*]}"
+	err "Grant it to the app you run this script from, then restart that app:"
+	err "  System Settings > Privacy & Security > Full Disk Access"
+	err "If it is already listed, remove it with '-' and re-add it with '+'."
+	exit 1
 fi
 
 log "$action"

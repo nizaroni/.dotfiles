@@ -36,6 +36,11 @@ Apply macOS settings:
 ./apply-macos-settings/apply.zsh
 ```
 
+Some settings (e.g. Zoom) live in TCC-protected domains that `defaults` can
+only write when the app running the script has Full Disk Access. Grant it to
+your terminal app in **System Settings → Privacy & Security → Full Disk
+Access**; `apply.zsh` checks this before making any changes.
+
 Dry-run or debug macOS settings (no changes):
 
 ```sh
